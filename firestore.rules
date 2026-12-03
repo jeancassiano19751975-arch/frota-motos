@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function mec() { return logado() && exists(/databases/$(database)/documents/oficina/$(request.auth.uid)); }
+    function cliente() { return logado() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function minhaFrota() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.frota; }
+
+    // Contas da oficina: liberadas só pelo console do Firebase
+    match /oficina/{uid} {
+      allow get: if logado() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Contas de clientes: criadas com o código da frota
+    match /users/{uid} {
+      allow read: if mec() || (logado() && request.auth.uid == uid);
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.role == 'cliente'
+        && request.resource.data.keys().hasOnly(['role', 'frota', 'cod', 'nome', 'email', 'criado'])
+        && exists(/databases/$(database)/documents/codigos/$(request.resource.data.cod))
+        && get(/databases/$(database)/documents/codigos/$(request.resource.data.cod)).data.frota == request.resource.data.frota;
+      allow update, delete: if mec();
+    }
+
+    // Código de acesso -> frota (só dá pra consultar sabendo o código)
+    match /codigos/{cod} {
+      allow get: if logado();
+      allow list: if false;
+      allow write: if mec();
+    }
+
+    match /config/{id} {
+      allow read: if logado();
+      allow write: if mec();
+    }
+
+    match /frotas/{id} {
+      allow read: if mec() || (cliente() && minhaFrota() == id);
+      allow write: if mec();
+    }
+
+    match /motos/{id} {
+      allow read: if mec() || (cliente() && resource.data.frota == minhaFrota());
+      allow write: if mec();
+    }
+
+    match /servs/{id} {
+      allow read: if mec() || (cliente() && resource.data.frota == minhaFrota());
+      allow write: if mec();
+    }
+  }
+}

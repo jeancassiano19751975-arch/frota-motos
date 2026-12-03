@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frota Motos</title>
+<meta name="theme-color" content="#121314">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: simples, de balcão de oficina, poucas palavras
+   IDEA: caderninho de revisão — uma página por moto, carimbo em cada check-in
+   PICTURE: o próprio app; busca de placa grande e lista curta de quem precisa voltar
+   COLOUR/TYPE: grafite neutro + acento lima; Barlow Semi Condensed + Inter
+   LAYOUT: uma coluna, telas em sequência com Voltar, botões grandes */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#121314);--card:light-dark(#fff,#1b1c1e);--line:light-dark(#dedcd7,#2a2c2f);--ink:light-dark(#18191b,#ececea);--mute:light-dark(#6b6b68,#8f9194);--acc:light-dark(#3d5a00,#d4f550);--accInk:light-dark(#fff,#151600);--ok:light-dark(#1f7a44,#5fd08d);--warn:light-dark(#a86400,#f2b84b);--bad:light-dark(#b3261e,#ff6b5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Semi Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,14px);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:22px;margin-right:auto}header h1 span{color:var(--acc)}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;background:none;color:var(--mute);padding:8px 12px;border-radius:7px;font:600 14px Inter;min-height:40px;cursor:pointer;flex:1}
+.seg button.on{background:var(--acc);color:var(--accInk)}
+main{max-width:720px;margin:0 auto;padding:18px max(4vw,14px) 60px;display:flex;flex-direction:column;gap:16px}
+input,select,textarea{font:16px Inter;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:48px;width:100%}
+textarea{min-height:70px;resize:vertical}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:5px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px Inter;padding:12px 16px;border-radius:12px;min-height:52px;cursor:pointer;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.btn.pri{background:var(--acc);color:var(--accInk);border-color:transparent}
+.btn.sm{min-height:38px;font-size:14px;padding:6px 12px;border-radius:9px}
+.link{background:none;border:0;color:var(--mute);font:600 15px Inter;padding:8px 0;cursor:pointer;text-align:left;min-height:44px}
+.busca{font:600 24px "Barlow Semi Condensed";letter-spacing:.06em;text-transform:uppercase;min-height:60px;padding:12px 16px}
+.busca::placeholder{letter-spacing:0;text-transform:none;font:500 18px Inter}
+.secT{font-size:14px;font-weight:600;color:var(--mute);margin:4px 0 -6px}
+.lista{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px 12px 12px;border:0;border-top:1px solid var(--line);border-left:4px solid transparent;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%}
+.row.s-bad{border-left-color:var(--bad)}.row.s-warn{border-left-color:var(--warn)}.row.s-mute{border-left-color:var(--line)}.row.s-ok{border-left-color:var(--ok)}
+.pl{display:flex;flex-direction:column;min-width:0}.pl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.rt .st{font-size:13px;white-space:nowrap}
+.mini{display:flex;align-items:center}.mini b{width:10px;height:2px;background:var(--line)}
+.mini i{width:12px;height:12px;border-radius:50%;border:2px solid var(--mute);display:block}
+.mini i.ob{width:15px;height:15px}.mini i.nx{border-color:var(--acc);border-style:dashed}
+.mini i.f.ok{background:var(--ok);border-color:var(--ok)}.mini i.f.warn{background:var(--warn);border-color:var(--warn)}.mini i.f.bad{background:var(--bad);border-color:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-top:4px solid;border-radius:12px;padding:10px 10px 8px;text-align:left;cursor:pointer;color:var(--ink);font:inherit;display:flex;flex-direction:column;min-height:72px}
+.tile b{font:700 30px "Barlow Semi Condensed";line-height:1}.tile span{font-size:12px;color:var(--mute);font-weight:600}
+.tile.bad{border-top-color:var(--bad)}.tile.warn{border-top-color:var(--warn)}.tile.mute{border-top-color:var(--mute)}.tile.ok{border-top-color:var(--ok)}
+.tile.bad b{color:var(--bad)}.tile.warn b{color:var(--warn)}.tile.ok b{color:var(--ok)}.tile.on{outline:2px solid var(--acc)}
+.pbar{display:flex;height:6px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:6px}
+.pbar i,.gb i{display:block;height:100%}.bad{--c:var(--bad)}.warn{--c:var(--warn)}.mute{--c:var(--mute)}.ok{--c:var(--ok)}.pbar i,.gb i,.leg i{background:var(--c)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute)}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.trk{position:relative;height:64px;margin:4px 0}
+.trk .ln,.trk .lnf{position:absolute;left:4%;top:31px;height:4px;border-radius:2px;background:var(--line);right:4%}.trk .lnf{right:auto;background:var(--mute);opacity:.6}
+.mk{position:absolute;top:24px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--card);border:2.5px solid var(--mute)}
+.mk.ob{width:22px;height:22px;margin-left:-11px;top:22px}.mk.nx{border-color:var(--acc);border-style:dashed}
+.mk.f.ok{background:var(--ok);border-color:var(--ok)}.mk.f.warn{background:var(--warn);border-color:var(--warn)}.mk.f.bad{background:var(--bad);border-color:var(--bad)}
+.mk span{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:600}
+.mk .up{bottom:calc(100% + 4px)}.mk .dn{top:calc(100% + 4px);color:var(--mute);font-weight:500}
+.gb{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}
+.row:first-child{border-top:0}.row:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.row .placa{font:700 24px "Barlow Semi Condensed";letter-spacing:.04em;grid-row:span 2}
+.row .st{font-weight:600;font-size:15px}.row .sub{grid-column:2}
+.sub{color:var(--mute);font-size:14px}
+.c-ok{color:var(--ok)}.c-warn{color:var(--warn)}.c-bad{color:var(--bad)}.c-mute{color:var(--mute)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.box.bad{border-color:var(--bad)}.box.warn{border-color:var(--warn)}
+.big{font:700 clamp(40px,10vw,56px) "Barlow Semi Condensed";letter-spacing:.04em;line-height:1}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dot{border:1.5px solid var(--line);border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;color:var(--mute)}
+.dot.ok{border-color:var(--ok);color:var(--ok)}.dot.warn{border-color:var(--warn);color:var(--warn)}.dot.bad{border-color:var(--bad);color:var(--bad)}.dot.next{border-color:var(--acc);border-style:dashed;color:var(--ink)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.acts .wide{grid-column:1/-1}
+.hi{padding:12px 0;border-top:1px solid var(--line);display:grid;gap:3px}
+.hi .l{display:flex;justify-content:space-between;gap:10px}.hi .l b:last-child{white-space:nowrap}
+.res{font:700 28px "Barlow Semi Condensed";min-height:30px}
+.tipos{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.tipos button{min-height:56px}.tipos button.on{background:var(--acc);color:var(--accInk);border-color:transparent}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.aviso{background:color-mix(in srgb,var(--bad) 10%,var(--card));border:1px solid var(--bad);border-radius:12px;padding:12px 14px;font-size:15px}
+.aviso.w{background:color-mix(in srgb,var(--warn) 10%,var(--card));border-color:var(--warn)}
+.err{color:var(--bad);font-size:14px;margin:0}
+.note{font-size:13px;color:var(--mute);margin:0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:6px}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Inter;padding:8px 14px;border-radius:20px;min-height:42px;cursor:pointer;white-space:nowrap}
+.chips button span{color:var(--mute);margin-left:4px}.chips button.on{background:var(--acc);color:var(--accInk);border-color:transparent}.chips button.on span{color:inherit}
+.frota{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.fh{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}.fh h3{font-size:22px}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+@media(max-width:480px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.f2,.acts{grid-template-columns:1fr}header h1{width:100%}.seg{width:100%}}
+.who{display:flex;align-items:center;gap:8px}.who .sub{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tabs button{min-height:46px}.tabs button.on{background:var(--acc);color:var(--accInk);border-color:transparent}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;z-index:20;max-width:90vw}
+.uid{font-family:ui-monospace,monospace;font-size:14px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+  <h1>Frota<span>.</span>Motos</h1>
+  <div class="who" id="who"></div>
+</header>
+<main id="app"><div class="empty">Carregando…</div></main>
+<script type="module">
+import {firebaseConfig} from './firebase-config.js';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {initializeFirestore,getFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,query,where,getDoc,setDoc,updateDoc,deleteDoc,addDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+/* ---------- regras ---------- */
+const defCfg=()=>({tol:100,lembreteDias:5,tipos:{
+  motor:{n:'Motor',dias:90,km:3000,cks:'500, 1000, 1500',ob:'1000'},
+  revisao:{n:'Revisão',dias:30,km:1000,cks:'1000',ob:'1000'},
+  preventiva:{n:'Preventiva',dias:30,km:1000,cks:'',ob:''},
+  outro:{n:'Outro',dias:30,km:1000,cks:'',ob:''}},prevKm:10000,prevAviso:1000});
+const DAY=864e5,now=()=>Date.now();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtKm=n=>Math.round(n).toLocaleString('pt-BR')+' km';
+const fmtR=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fmtD=t=>new Date(t).toLocaleDateString('pt-BR');
+const fmtDT=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+const dig=s=>String(s||'').replace(/\D/g,'');
+const nums=s=>String(s||'').split(/[^\d]+/).filter(Boolean).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
+const mkCks=(l,ob)=>nums(l).map(a=>({alvo:a,ob:nums(ob).includes(a),feito:null}));
+const limpaPlaca=p=>String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function cpfOk(c){c=dig(c);if(c.length!==11||/^(\d)\1+$/.test(c))return false;for(let n=9;n<11;n++){let s=0;for(let i=0;i<n;i++)s+=+c[i]*(n+1-i);if((s*10%11)%10!==+c[n])return false}return true}
+function cnpjOk(c){c=dig(c);if(c.length!==14||/^(\d)\1+$/.test(c))return false;const k=n=>{let s=0,p=n-7;for(let i=0;i<n;i++){s+=+c[i]*p--;if(p<2)p=9}const r=s%11;return r<2?0:11-r};return k(12)===+c[12]&&k(13)===+c[13]}
+function fmtDoc(d){d=dig(d);if(d.length<=11)return d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');
+  return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d{1,2})$/,'$1-$2')}
+const docLab=d=>(dig(d).length===14?'CNPJ ':'CPF ')+fmtDoc(d);
+const fmtTel=t=>{t=dig(t);return t.length===11?t.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3'):t.length===10?t.replace(/(\d{2})(\d{4})(\d{4})/,'($1) $2-$3'):t};
+
+/* ---------- Firebase ---------- */
+const PRONTO=firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith('COLE');
+let auth,fs,user=null,unsubs=[],carregando=true;
+const db={frotas:[],motos:[],servs:[]};
+let CFG=defCfg();
+if(PRONTO){
+  const fa=initializeApp(firebaseConfig);auth=getAuth(fa);
+  try{fs=initializeFirestore(fa,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=getFirestore(fa)}
+}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}
+async function grava(p){try{await p}catch(e){console.error(e);toast('Não salvou: '+(e.code||e.message))}}
+const docs=snap=>snap.docs.map(d=>({id:d.id,...d.data()}));
+function pararTudo(){unsubs.forEach(u=>u());unsubs=[];db.frotas=[];db.motos=[];db.servs=[]}
+function refresh(){
+  const a=document.activeElement;
+  if(a&&a.matches('input,textarea,select')&&a.id!=='busca')return; // não apaga o que está sendo digitado
+  if(view.v==='home'&&a&&a.id==='busca'){busca();return}
+  render();
+}
+function ouvir(){
+  pararTudo();
+  const err=e=>{console.error(e);toast('Sem permissão para ler os dados: '+e.code)};
+  unsubs.push(onSnapshot(doc(fs,'config','geral'),d=>{const c=d.data();if(c&&c.tipos){CFG=Object.assign(defCfg(),c)}refresh()},err));
+  if(role==='mec'){
+    unsubs.push(onSnapshot(collection(fs,'frotas'),s=>{db.frotas=docs(s).sort((a,b)=>a.nome.localeCompare(b.nome));refresh()},err));
+    unsubs.push(onSnapshot(collection(fs,'motos'),s=>{db.motos=docs(s);refresh()},err));
+    unsubs.push(onSnapshot(collection(fs,'servs'),s=>{db.servs=docs(s);refresh()},err));
+  }else{
+    unsubs.push(onSnapshot(doc(fs,'frotas',frotaCli),d=>{db.frotas=d.exists()?[{id:d.id,...d.data()}]:[];refresh()},err));
+    unsubs.push(onSnapshot(query(collection(fs,'motos'),where('frota','==',frotaCli)),s=>{db.motos=docs(s);refresh()},err));
+    unsubs.push(onSnapshot(query(collection(fs,'servs'),where('frota','==',frotaCli)),s=>{db.servs=docs(s);refresh()},err));
+  }
+}
+async function descobrePapel(u){
+  if((await getDoc(doc(fs,'oficina',u.uid))).exists())return{role:'mec'};
+  const c=await getDoc(doc(fs,'users',u.uid));
+  if(c.exists()&&c.data().role==='cliente')return{role:'cli',frota:c.data().frota};
+  return{role:'sem'};
+}
+if(PRONTO)onAuthStateChanged(auth,async u=>{
+  user=u;carregando=true;pararTudo();role=null;frotaCli=null;view={v:'home'};render();
+  if(u){
+    try{const p=await descobrePapel(u);role=p.role;frotaCli=p.frota||null}catch(e){console.error(e);role='sem'}
+    if(role==='mec'||role==='cli')ouvir();
+  }
+  carregando=false;render();
+});
+const ERROS={'auth/invalid-credential':'E-mail ou senha errados.','auth/wrong-password':'E-mail ou senha errados.','auth/user-not-found':'E-mail ou senha errados.','auth/email-already-in-use':'Esse e-mail já tem conta. Use "Entrar".','auth/weak-password':'A senha precisa de pelo menos 6 caracteres.','auth/invalid-email':'E-mail inválido.','auth/too-many-requests':'Muitas tentativas. Espere um pouco e tente de novo.','auth/network-request-failed':'Sem internet.'};
+const msgErro=e=>ERROS[e.code]||('Erro: '+(e.code||e.message));
+
+/* ---------- telas de acesso ---------- */
+function vSetup(){
+  return`<div class="box" style="margin-top:30px"><h2 style="font-size:28px">Falta configurar o Firebase</h2>
+  <p>Cole a configuração do seu projeto no arquivo <b>firebase-config.js</b>. O passo a passo está no README do repositório.</p></div>`;
+}
+function vAuth(){
+  const cad=authTab==='cadastro';
+  return`<div class="box" style="margin-top:24px"><h2 style="font-size:30px">Frota Motos</h2>
+  <div class="tabs"><button class="btn${cad?'':' on'}" data-auth="entrar">Entrar</button><button class="btn${cad?' on':''}" data-auth="cadastro">Sou cliente, criar conta</button></div>
+  <form id="fAuth" style="display:flex;flex-direction:column;gap:12px">
+    ${cad?`<label>Seu nome<input name="nome" required autocomplete="name"></label>`:''}
+    <label>E-mail<input name="email" type="email" required autocomplete="email"></label>
+    <label>Senha<input name="senha" type="password" required minlength="6" autocomplete="${cad?'new-password':'current-password'}"></label>
+    ${cad?`<label>Código da frota (a oficina te passa)<input name="cod" required autocomplete="off" style="text-transform:uppercase"></label>`:''}
+    <p class="err" id="err" hidden></p>
+    <button class="btn pri">${cad?'Criar conta':'Entrar'}</button>
+    ${cad?'':'<button type="button" class="link" id="esqueci">Esqueci a senha</button>'}
+  </form></div>`;
+}
+function vSem(){
+  return`<div class="box" style="margin-top:24px"><h2 style="font-size:26px">Conta sem acesso</h2>
+  <p>Você entrou como <b>${esc(user.email)}</b>, mas essa conta ainda não é da oficina nem de uma frota.</p>
+  <p class="sub">Se você é da oficina, peça para liberar este código no Firebase (coleção <b>oficina</b>):</p>
+  <div class="uid">${esc(user.uid)}</div>
+  <button class="btn" id="sairG2">Sair</button></div>`;
+}
+
+/* ---------- cálculos ---------- */
+const servsDe=m=>db.servs.filter(s=>s.moto===m.id).sort((a,b)=>b.t-a.t);
+const pendente=s=>s.cks.find(c=>!c.feito);
+const tipoN=s=>(CFG.tipos[s.tipo]||{n:s.tipo}).n;
+function ultimoKm(m){const r=[m.kmCad];servsDe(m).forEach(s=>{r.push({km:s.km,t:s.t});s.cks.forEach(c=>c.feito&&r.push(c.feito))});return r.sort((a,b)=>b.t-a.t)[0]}
+function resultado(s,c,km){const d=km-(s.km+c.alvo),fora=Math.abs(d)>CFG.tol;
+  return{d,txt:d===0?'no ponto':d<0?`${fmtKm(-d)} antes`:`passou ${fmtKm(d)}`,cls:!fora?'ok':d>0&&c.ob?'bad':'warn',risco:d>CFG.tol&&c.ob}}
+function garantia(s){const dLeft=Math.ceil((s.t+s.gDias*DAY-now())/DAY),kmU=Math.max(s.km,...s.cks.filter(c=>c.feito).map(c=>c.feito.km));
+  const kLeft=s.gKm?s.km+s.gKm-kmU:Infinity;return{dLeft,risco:s.cks.some(c=>c.feito&&resultado(s,c,c.feito.km).risco),ativa:dLeft>0&&kLeft>0}}
+function prevInfo(m){
+  if(!m.prev)return null;
+  const p=servsDe(m).find(s=>s.tipo==='preventiva'),base=p?p.km:m.kmCad.km,alvo=base+CFG.prevKm,u=ultimoKm(m).km,falta=alvo-u;
+  return{base,alvo,falta,feita:!!p,pct:Math.max(0,Math.min(100,(u-base)/CFG.prevKm*100)),n:falta<=0?2:falta<=CFG.prevAviso?1:0,cls:falta<=0?'bad':falta<=CFG.prevAviso?'warn':'ok'};
+}
+function situacao(m){
+  const r=sitCk(m),p=prevInfo(m);r.prev=p;
+  if(p&&(p.n>r.n||(p.n&&p.n===r.n&&!r.c))){r.n=p.n;r.cls=p.n===2?'warn':'mute';r.pv=true}
+  return r;
+}
+function sitCk(m){
+  const sv=servsDe(m),risco=sv.find(s=>garantia(s).ativa&&garantia(s).risco),ab=sv.find(s=>pendente(s)&&(garantia(s).ativa||pendente(s).ob));
+  if(risco)return{n:3,cls:'bad',txt:'Garantia em risco',s:risco,c:pendente(risco)};
+  if(ab){const c=pendente(ab);return{n:c.ob?2:1,cls:c.ob?'warn':'mute',txt:`Volta aos ${fmtKm(ab.km+c.alvo)} · check-in ${c.alvo}${c.ob?' obrigatório':''}`,s:ab,c}}
+  return{n:0,cls:'ok',txt:'Em dia'};
+}
+const whatsPrev=(m,p)=>{const t=dig(db.frotas.find(f=>f.id===m.frota)?.tel);if(!t)return'';
+  return`https://wa.me/55${t}?text=${encodeURIComponent(`Olá! Aqui é da oficina. A moto ${m.placa} ${p.falta<=0?'já passou da':'está chegando na'} revisão preventiva de ${fmtKm(CFG.prevKm)} (aos ${fmtKm(p.alvo)}). Traga na oficina para revisar relação, freios e o resto, e evitar quebra na rua.`)}`};
+const whats=(m,s,c)=>{const t=dig(db.frotas.find(f=>f.id===m.frota)?.tel);if(!t)return'';
+  const msg=`Olá! Aqui é da oficina. A moto ${m.placa} precisa vir para o check-in de ${c.alvo} km quando o painel marcar ${fmtKm(s.km+c.alvo)}.`+(c.ob?' Esse check-in é obrigatório para não perder a garantia.':'');
+  return`https://wa.me/55${t}?text=${encodeURIComponent(msg)}`};
+
+/* ---------- navegação ---------- */
+const app=document.getElementById('app');
+let role=null,frotaCli=null,view={v:'home'},q='',fSel='',stF=null,authTab='entrar';
+function go(v){view=v;render();window.scrollTo(0,0)}
+const voltar=(to={v:'home'})=>`<button class="link" data-go='${esc(JSON.stringify(to))}'>← Voltar</button>`;
+
+const CORES={3:'bad',2:'warn',1:'mute',0:'ok'},NOMES={3:'Garantia em risco',2:'Urgente',1:'A vencer',0:'Em dia'};
+function mini(s){const p=pendente(s);
+  return`<span class="mini">${s.cks.map(c=>{const t=c.feito?resultado(s,c,c.feito.km):null;
+    return`<i class="${t?'f '+t.cls:c===p?'nx':''}${c.ob?' ob':''}" title="${c.alvo} km${t?': '+esc(t.txt):''}"></i>`}).join('<b></b>')}</span>`}
+function curto(si){return si.n===3?'Em risco':si.pv?(si.prev.falta<=0?'Preventiva vencida':'Preventiva em '+fmtKm(si.prev.falta)):si.n?'Volta '+fmtKm(si.s.km+si.c.alvo):'Em dia'}
+function rows(motos,semFrota){
+  return`<div class="lista">${motos.map(m=>{const si=situacao(m),s=si.s||servsDe(m).find(x=>x.cks.length);
+    return`<button class="row s-${si.cls}" data-go='${esc(JSON.stringify({v:'moto',id:m.id}))}'>
+    <span class="pl"><b class="placa">${esc(m.placa)}</b><span class="sub">${esc(m.modelo)}${role==='mec'&&!semFrota?' · '+esc(db.frotas.find(f=>f.id===m.frota)?.nome):''}</span></span>
+    <span class="rt">${s?mini(s):''}<span class="st c-${si.cls}">${esc(curto(si))}</span></span></button>`}).join('')}</div>`;
+}
+function contar(ms){const n=[0,0,0,0];ms.forEach(m=>n[situacao(m).n]++);return n}
+function pbar(ms){const n=contar(ms),t=ms.length||1;
+  return`<div class="pbar" aria-label="${n[3]} em risco, ${n[2]} obrigatório, ${n[1]} check-in, ${n[0]} em dia">${[3,2,1,0].map(k=>n[k]?`<i class="${CORES[k]}" style="width:${n[k]/t*100}%"></i>`:'').join('')}</div>`}
+function tiles(ms){const n=contar(ms);
+  const ini=new Date();ini.setDate(1);ini.setHours(0,0,0,0);let mes=0;
+  db.servs.filter(s=>ms.some(m=>m.id===s.moto)).forEach(s=>{if(s.t>=+ini)mes+=+s.valor||0;s.cks.forEach(c=>{if(c.feito&&c.feito.t>=+ini)mes+=+c.feito.valor||0})});
+  return`<div class="tiles">${[3,2,1,0].map(k=>`<button class="tile ${CORES[k]}${stF===k?' on':''}" data-stf="${k}"><b>${n[k]}</b><span>${NOMES[k]}</span></button>`).join('')}</div>
+  <div class="sub" style="display:flex;justify-content:space-between;gap:10px;margin-top:-6px"><span>${stF!==null?`Mostrando só "${NOMES[stF]}" · <button class="link" style="min-height:0;padding:0;font-size:14px" data-stf="x">ver todas</button>`:`${ms.length} motos`}</span><span>${role==='mec'?'Recebido':'Gasto'} no mês <b style="color:var(--ink)">${fmtR(mes)}</b></span></div>`;
+}
+function vHome(){
+  const meus=role==='mec'?db.motos:db.motos.filter(m=>m.frota===frotaCli);
+  const ord=[...meus].sort((a,b)=>situacao(b).n-situacao(a).n||a.placa.localeCompare(b.placa)).filter(m=>stF===null||situacao(m).n===stF);
+  const fr=db.frotas.find(f=>f.id===frotaCli);
+  if(role==='cli'){
+    const av=ord.filter(m=>situacao(m).n>=2);
+    return`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="font-size:28px">${esc(fr.nome)}</h2><div class="sub">${esc(docLab(fr.doc))}</div></div><button class="btn sm" id="sair">Sair</button></div>`
+      +tiles(meus)
+      +av.map(m=>{const si=situacao(m);return`<div class="aviso${si.n===3?'':' w'}"><b>${esc(m.placa)}</b> · ${si.n===3?'check-in obrigatório passou do km, fale com a oficina.':si.pv?`revisão preventiva ${si.prev.falta<=0?'vencida':'chegando'}: traga aos ${fmtKm(si.prev.alvo)}.`:`traga aos ${fmtKm(si.s.km+si.c.alvo)}. Sem esse check-in pode perder a garantia.`}</div>`}).join('')
+      +(ord.length?rows(ord):'<div class="empty">Nenhuma moto aqui.</div>')+'<p class="note">Somente consulta. Quem lança os serviços é a oficina.</p>';
+  }
+  const fs=db.frotas.filter(f=>!fSel||f.id===fSel),base=fSel?db.motos.filter(m=>m.frota===fSel):db.motos;
+  return`<input class="busca" id="busca" type="search" placeholder="Digite a placa" value="${esc(q)}" autocomplete="off" aria-label="Buscar placa"><div id="achou"></div>
+  <div id="listas" style="display:flex;flex-direction:column;gap:16px">
+    <div class="chips">${[{id:'',nome:'Todas'},...db.frotas].map(f=>{const n=f.id?db.motos.filter(m=>m.frota===f.id).length:db.motos.length;return`<button class="${fSel===f.id?'on':''}" data-frota="${esc(f.id)}">${esc(f.nome)} <span>${n}</span></button>`}).join('')}</div>
+    ${tiles(base)}
+    ${fs.map(f=>{const todas=db.motos.filter(m=>m.frota===f.id),ms=ord.filter(m=>m.frota===f.id);if(stF!==null&&!ms.length)return'';
+      return`<section class="frota"><div class="fh"><div style="flex:1"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><h3>${esc(f.nome)}</h3><span class="sub">${todas.length} moto${todas.length===1?'':'s'} · ${esc(f.cod)}</span></div>${pbar(todas)}</div>
+      <button class="btn sm" data-go='${esc(JSON.stringify({v:'novaMoto',frota:f.id}))}' aria-label="Adicionar moto em ${esc(f.nome)}">+ Moto</button></div>
+      ${ms.length?rows(ms,1):'<div class="empty">Nenhuma moto nesta frota.</div>'}</section>`}).join('')}
+    <div class="leg"><span><i class="bad"></i>Garantia em risco</span><span><i class="warn"></i>Urgente: check-in obrigatório ou preventiva vencida</span><span><i class="mute"></i>A vencer: check-in ou preventiva chegando</span><span><i class="ok"></i>Em dia</span></div>
+  </div>
+  <div class="acts"><button class="btn" data-go='{"v":"frotas"}'>Frotas</button><button class="btn" data-go='{"v":"config"}'>Ajustes de revisão</button></div>`;
+}
+function busca(){
+  const qq=limpaPlaca(q),achou=document.getElementById('achou'),lst=document.getElementById('listas');if(!achou)return;
+  if(!qq){achou.innerHTML='';lst.hidden=false;return}
+  const r=db.motos.filter(m=>m.placa.includes(qq));lst.hidden=true;
+  achou.innerHTML=(r.length?rows(r):'')+(!r.some(m=>m.placa===qq)?`<button class="btn" style="margin-top:10px;width:100%" data-go='${esc(JSON.stringify({v:'novaMoto',placa:qq}))}'>Cadastrar moto ${esc(qq)}</button>`:'');
+}
+function vMoto(m){
+  const fr=db.frotas.find(f=>f.id===m.frota),u=ultimoKm(m),si=situacao(m),sv=servsDe(m);
+  const hist=[];sv.forEach(s=>{hist.push({t:s.t,km:s.km,tit:tipoN(s),desc:s.desc,valor:s.valor,del:'s:'+s.id});
+    s.cks.forEach(c=>c.feito&&hist.push({t:c.feito.t,km:c.feito.km,tit:`Check-in ${c.alvo} km`,desc:c.feito.desc,valor:c.feito.valor,r:resultado(s,c,c.feito.km),del:'c:'+s.id+':'+c.alvo}))});
+  hist.sort((a,b)=>b.t-a.t);const total=hist.reduce((a,h)=>a+(+h.valor||0),0);
+  const plano=sv.filter(s=>s.cks.length&&(pendente(s)||garantia(s).ativa)).slice(0,2);
+  const pv=si.prev,wl=role!=='mec'?'':si.pv?whatsPrev(m,pv):si.c?whats(m,si.s,si.c):'';
+  return voltar()+`<div><div class="big">${esc(m.placa)}</div><div class="sub" style="margin-top:6px">${esc(m.modelo)} · ${esc(fr?.nome)}</div><div class="sub">Último km: <b style="color:var(--ink)">${fmtKm(u.km)}</b> em ${fmtD(u.t)}</div></div>
+  ${!pv?(role==='mec'?`<button class="btn" data-prev="${esc(m.id)}">Ativar preventiva a cada ${fmtKm(CFG.prevKm)}</button>`:''):`<div class="box${pv.n===2?' bad':pv.n?' warn':''}">
+    <div style="display:flex;justify-content:space-between;gap:10px"><b>Preventiva a cada ${fmtKm(CFG.prevKm)}</b><span class="sub">${pv.feita?'última aos '+fmtKm(pv.base):'desde o cadastro'}</span></div>
+    <div class="gb" style="height:10px"><i class="${pv.cls}" style="width:${pv.pct}%"></i></div>
+    <div class="sub">Próxima aos <b style="color:var(--ink)">${fmtKm(pv.alvo)}</b> · <span class="c-${pv.cls}">${pv.falta<=0?'passou '+fmtKm(-pv.falta):'faltam '+fmtKm(pv.falta)}</span> pelo último km registrado</div>${role==='mec'?`<button class="link" style="min-height:0;padding:0;font-size:13px" data-prev="${esc(m.id)}">desativar preventiva desta moto</button>`:''}</div>`}
+  ${plano.map(s=>{const g=garantia(s),c=pendente(s),uk=Math.max(s.km,...s.cks.filter(k=>k.feito).map(k=>k.feito.km));
+    const mx=Math.max(...s.cks.map(k=>k.alvo),uk-s.km)*1.08,pos=v=>4+Math.min(1,v/mx)*92;
+    const gp=s.gDias?Math.max(0,Math.min(100,g.dLeft/s.gDias*100)):0;
+    return`<div class="box${g.risco?' bad':c&&c.ob?' warn':''}">
+    <div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(tipoN(s))} · ${fmtD(s.t)}</b><span class="sub">saiu com ${fmtKm(s.km)}</span></div>
+    <div class="trk"><div class="ln"></div><div class="lnf" style="width:${pos(uk-s.km)-4}%"></div>
+      ${s.cks.map(k=>{const r=k.feito?resultado(s,k,k.feito.km):null;return`<div class="mk ${r?'f '+r.cls:k===c?'nx':''}${k.ob?' ob':''}" style="left:${pos(k.alvo)}%"><span class="up ${r?'c-'+r.cls:''}">${r?(r.d===0?'ok':r.d>0?'+'+r.d:r.d):k===c?'próximo':''}</span><span class="dn">${k.alvo}${k.ob?'*':''}</span></div>`}).join('')}
+    </div>
+    <div class="sub">${c?`Volta aos <b style="color:var(--ink)">${fmtKm(s.km+c.alvo)}</b>${c.ob?' · obrigatório (*)':''}`:'Todos os check-ins feitos'}</div>
+    <div class="gar"><div class="sub">${g.risco?'<b class="c-bad">Garantia em risco</b>':g.ativa?`Garantia · ${g.dLeft} de ${s.gDias} dias${s.gKm?' · até '+fmtKm(s.km+s.gKm):''}`:'Garantia encerrada'}</div><div class="gb"><i class="${g.risco?'bad':gp<15?'warn':'ok'}" style="width:${g.ativa?gp:0}%"></i></div></div></div>`}).join('')}
+  ${role==='mec'?`<div class="acts">${si.c?`<button class="btn pri wide" data-go='${esc(JSON.stringify({v:'checkin',sid:si.s.id}))}'>Fazer check-in de ${si.c.alvo} km</button>`:''}
+    ${pv&&pv.n?`<button class="btn${si.c?'':' pri wide'}" data-go='${esc(JSON.stringify({v:'serv',id:m.id,tipo:'preventiva'}))}'>Fazer preventiva</button>`:''}
+    <button class="btn${si.c||(pv&&pv.n)?'':' pri wide'}" data-go='${esc(JSON.stringify({v:'serv',id:m.id}))}'>Novo serviço</button>${wl?`<a class="btn" href="${esc(wl)}" target="_blank" rel="noopener">Avisar no WhatsApp</a>`:''}</div>`:''}
+  <div><div class="hi" style="border:0;padding-top:0"><div class="l"><h3 style="font-size:22px">Histórico</h3><b>${fmtR(total)}</b></div></div>
+  ${hist.map(h=>`<div class="hi"><div class="l"><b>${esc(h.tit)}${h.r?` <span class="c-${h.r.cls}">· ${esc(h.r.txt)}</span>`:''}</b><b>${fmtR(h.valor)}</b></div>
+    ${h.desc?`<div>${esc(h.desc)}</div>`:''}<div class="sub">${fmtDT(h.t)} · ${fmtKm(h.km)}${role==='mec'?` · <button class="link" style="min-height:0;padding:0;font-size:13px" data-del="${esc(h.del)}">apagar</button>`:''}</div></div>`).join('')||'<p class="sub">Nada registrado ainda.</p>'}</div>`;
+}
+function vCheckin(s){
+  const c=pendente(s),m=db.motos.find(x=>x.id===s.moto);
+  return voltar({v:'moto',id:m.id})+`<form id="fC" class="box"><h2 style="font-size:28px">Check-in ${c.alvo} km · ${esc(m.placa)}</h2>
+    <div class="sub">Deveria chegar com <b style="color:var(--ink)">${fmtKm(s.km+c.alvo)}</b>${c.ob?' · obrigatório para a garantia':''}</div>
+    <label>Km no painel<input name="km" type="number" inputmode="numeric" required min="${s.km}" autofocus></label>
+    <div class="res" id="cRes"></div>
+    <div class="f2"><label>Valor cobrado (R$)<input name="valor" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></label>
+    <label>O que foi feito (opcional)<input name="desc" placeholder="Ex.: troca de óleo"></label></div>
+    <button class="btn pri">Salvar check-in</button><p class="note">Data e hora entram sozinhas.</p></form>`;
+}
+function vServ(m,tipo){
+  tipo=tipo||'revisao';const t=CFG.tipos[tipo];
+  return voltar({v:'moto',id:m.id})+`<form id="fS" class="box"><h2 style="font-size:28px">Novo serviço · ${esc(m.placa)}</h2>
+    <div class="tipos">${Object.entries(CFG.tipos).map(([k,v])=>`<button type="button" class="btn${k===tipo?' on':''}" data-tipo="${k}">${esc(v.n)}</button>`).join('')}</div>
+    <p class="note">${t.cks?`Volta para check-in aos +${esc(t.cks)} km${t.ob?' (obrigatório: '+esc(t.ob)+')':''}. `:'Sem check-in. '}Garantia de ${t.dias} dias${+t.km?' ou '+fmtKm(t.km):''}.${tipo==='preventiva'?` A próxima preventiva fica para daqui a ${fmtKm(CFG.prevKm)}.`:''}</p>
+    <div class="f2"><label>Km no painel<input name="km" type="number" inputmode="numeric" required value="${ultimoKm(m).km}"></label>
+    <label>Valor cobrado (R$)<input name="valor" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></label></div>
+    <label>O que foi feito<textarea name="desc" required placeholder="Ex.: troca de óleo, filtro, pastilhas"></textarea></label>
+    <input type="hidden" name="tipo" value="${tipo}"><button class="btn pri">Salvar serviço</button><p class="note">Data e hora entram sozinhas.</p></form>`;
+}
+function vNovaMoto(placa,frota){
+  return voltar()+`<form id="fM" class="box"><h2 style="font-size:28px">Cadastrar moto</h2>
+    <div class="f2"><label>Placa<input name="placa" required value="${esc(placa||'')}" style="text-transform:uppercase" placeholder="ABC1D23"></label><label>Modelo<input name="modelo" required placeholder="Honda CG 160"></label></div>
+    <div class="f2"><label>Frota<select name="frota">${db.frotas.map(f=>`<option value="${esc(f.id)}"${f.id===frota?' selected':''}>${esc(f.nome)}</option>`).join('')}</select></label><label>Km no painel<input name="km" type="number" inputmode="numeric" required></label></div>
+    <label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px;min-height:44px"><input type="checkbox" name="prev" style="width:22px;min-height:22px;height:22px"> Revisão preventiva a cada ${fmtKm(CFG.prevKm)}</label>
+    <p class="err" id="err" hidden></p><button class="btn pri">Cadastrar</button>
+    <button type="button" class="link" data-go='{"v":"frotas","nova":1}'>A frota não está na lista? Cadastrar frota</button></form>`;
+}
+function vFrotas(nova){
+  return voltar()+`<h2 style="font-size:28px">Frotas</h2>
+  <div class="lista">${db.frotas.map(f=>`<div class="row" style="cursor:default"><span class="placa" style="font-size:20px">${esc(f.cod)}</span><span class="st">${esc(f.nome)}</span><span class="sub">${esc(docLab(f.doc))}${f.tel?' · '+esc(fmtTel(f.tel)):''} · ${db.motos.filter(m=>m.frota===f.id).length} motos</span></div>`).join('')}</div>
+  <p class="note">O código à esquerda é o que o cliente usa para entrar.</p>
+  <form id="fF" class="box"${nova?'':' hidden'}><h3 style="font-size:22px">Nova frota</h3>
+    <label>CPF ou CNPJ<input name="doc" required inputmode="numeric" maxlength="18"></label>
+    <label><span id="nLab">Nome da empresa ou do responsável</span><input name="nome" required></label>
+    <label>WhatsApp<input name="tel" type="tel" inputmode="tel" placeholder="(17) 99999-9999"></label>
+    <p class="err" id="err" hidden></p><button class="btn pri">Criar frota</button></form>
+  ${nova?'':'<button class="btn" id="abreF">Nova frota</button>'}`;
+}
+function vConfig(){
+  return voltar()+`<form id="fCfg" class="box"><h2 style="font-size:28px">Ajustes de revisão</h2><p class="note">Preenche uma vez e vale para todas as motos.</p>
+  ${Object.entries(CFG.tipos).map(([k,t])=>`<b style="margin-top:6px">${esc(t.n)}</b>
+    <div class="f2"><label>Check-ins (km)<input name="${k}_cks" value="${esc(t.cks)}" placeholder="500, 1000, 1500"></label><label>Obrigatório para garantia<input name="${k}_ob" value="${esc(t.ob)}" placeholder="1000"></label></div>
+    <div class="f2"><label>Garantia (dias)<input name="${k}_dias" type="number" min="0" value="${esc(t.dias)}"></label><label>Garantia (km)<input name="${k}_km" type="number" min="0" value="${esc(t.km)}"></label></div>`).join('')}
+  <b style="margin-top:6px">Revisão preventiva</b>
+  <div class="f2"><label>Entra na loja a cada (km)<input name="prevKm" type="number" min="1000" step="500" value="${esc(CFG.prevKm)}"></label><label>Avisar quando faltar (km)<input name="prevAviso" type="number" min="0" step="100" value="${esc(CFG.prevAviso)}"></label></div>
+  <div class="f2"><label>Tolerância (km)<input name="tol" type="number" min="0" value="${esc(CFG.tol)}"></label><label>Lembrete a cada (dias)<input name="lem" type="number" min="1" value="${esc(CFG.lembreteDias)}"></label></div>
+  <button class="btn pri">Salvar</button></form>`;
+}
+function render(){
+  const who=document.getElementById('who');
+  who.innerHTML=user?`<span class="sub">${esc(user.email)}</span><button class="btn sm" id="sairG">Sair</button>`:'';
+  if(!PRONTO){app.innerHTML=vSetup();return}
+  if(!user){app.innerHTML=carregando?'<div class="empty">Carregando…</div>':vAuth();return}
+  if(carregando||!role){app.innerHTML='<div class="empty">Carregando…</div>';return}
+  if(role==='sem'){app.innerHTML=vSem();return}
+  if(role==='cli'&&!db.frotas.length){app.innerHTML='<div class="empty">Carregando sua frota…</div>';return}
+  const m=view.id&&db.motos.find(x=>x.id===view.id),s=view.sid&&db.servs.find(x=>x.id===view.sid);
+  if(role==='cli'&&!['home','moto'].includes(view.v))view={v:'home'};
+  app.innerHTML=view.v==='moto'&&m?vMoto(m):view.v==='checkin'&&s&&pendente(s)?vCheckin(s):view.v==='serv'&&m?vServ(m,view.tipo):
+    view.v==='novaMoto'?vNovaMoto(view.placa,view.frota||fSel):view.v==='frotas'?vFrotas(view.nova):view.v==='config'?vConfig():vHome();
+  if(view.v==='home'&&role==='mec')busca();
+}
+
+/* ---------- ações ---------- */
+document.getElementById('who').addEventListener('click',e=>{if(e.target.id==='sairG')signOut(auth)});
+app.addEventListener('click',async e=>{
+  if(e.target.closest('a'))return;
+  if(e.target.id==='sairG2'||e.target.id==='sair')return signOut(auth);
+  const au=e.target.closest('[data-auth]');if(au){authTab=au.dataset.auth;return render()}
+  if(e.target.id==='esqueci'){const em=document.querySelector('#fAuth [name=email]').value.trim();const err=document.getElementById('err');
+    if(!em){err.textContent='Digite seu e-mail acima e toque de novo em "Esqueci a senha".';err.hidden=false;return}
+    try{await sendPasswordResetEmail(auth,em);toast('Enviamos um link para '+em)}catch(x){err.textContent=msgErro(x);err.hidden=false}return}
+  const sf=e.target.closest('[data-stf]');if(sf){const v=sf.dataset.stf;stF=v==='x'||+v===stF?null:+v;return render()}
+  const fb=e.target.closest('[data-frota]');if(fb){fSel=fb.dataset.frota;return render()}
+  const g=e.target.closest('[data-go]');if(g){e.preventDefault();return go(JSON.parse(g.dataset.go))}
+  const pb=e.target.closest('[data-prev]');if(pb){const m=db.motos.find(x=>x.id===pb.dataset.prev);return grava(updateDoc(doc(fs,'motos',m.id),{prev:!m.prev}))}
+  const tp=e.target.closest('[data-tipo]');if(tp){const f=document.getElementById('fS'),km=f.km.value,v=f.valor.value,d=f.desc.value;view.tipo=tp.dataset.tipo;render();const n=document.getElementById('fS');n.km.value=km;n.valor.value=v;n.desc.value=d;return}
+  const dl=e.target.closest('[data-del]');if(dl){if(!dl.dataset.ok){dl.dataset.ok=1;dl.textContent='toque de novo para apagar';dl.classList.add('c-bad');return}
+    const[k,sid,alvo]=dl.dataset.del.split(':');
+    if(k==='s')return grava(deleteDoc(doc(fs,'servs',sid)));
+    const sv=db.servs.find(x=>x.id===sid);if(!sv)return;
+    return grava(updateDoc(doc(fs,'servs',sid),{cks:sv.cks.map(c=>c.alvo===+alvo?{...c,feito:null}:c)}))}
+  if(e.target.id==='abreF'){document.getElementById('fF').hidden=false;e.target.remove()}
+});
+app.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='busca'){q=t.value;busca()}
+  if(t.form?.id==='fC'&&t.name==='km'){const s=db.servs.find(x=>x.id===view.sid),c=pendente(s),o=document.getElementById('cRes');
+    if(!+t.value){o.textContent='';return}const r=resultado(s,c,+t.value);
+    o.className='res c-'+r.cls;o.textContent=(r.d===0?'Chegou no ponto':r.d<0?`Chegou ${fmtKm(-r.d)} antes`:`Passou ${fmtKm(r.d)}`)+(r.risco?' · garantia em risco':'')}
+  if(t.form?.id==='fF'&&t.name==='doc'){const d=dig(t.value).slice(0,14);t.value=fmtDoc(d);document.getElementById('nLab').textContent=d.length>11?'Nome da empresa':d.length===11?'Nome do responsável':'Nome da empresa ou do responsável'}
+  if(t.form?.id==='fF'&&t.name==='tel')t.value=fmtTel(dig(t.value).slice(0,11));
+});
+app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,err=document.getElementById('err');const bad=t=>{if(err){err.textContent=t;err.hidden=false}};
+  const btn=f.querySelector('button.pri');
+  if(f.id==='fAuth'){
+    const email=f.email.value.trim(),senha=f.senha.value;btn.disabled=true;
+    try{
+      if(authTab==='entrar'){await signInWithEmailAndPassword(auth,email,senha);return}
+      const cod=f.cod.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''),nome=f.nome.value.trim();
+      const cred=await createUserWithEmailAndPassword(auth,email,senha);
+      const cd=await getDoc(doc(fs,'codigos',cod)).catch(()=>null);
+      if(!cd||!cd.exists()){await cred.user.delete();btn.disabled=false;return bad('Código da frota não encontrado. Confira com a oficina.')}
+      await setDoc(doc(fs,'users',cred.user.uid),{role:'cliente',frota:cd.data().frota,cod,nome,email,criado:now()});
+      location.reload();
+    }catch(x){btn.disabled=false;bad(msgErro(x))}
+    return;
+  }
+  if(btn)btn.disabled=true;
+  if(f.id==='fC'){const s=db.servs.find(x=>x.id===view.sid),c=pendente(s);
+    const cks=s.cks.map(k=>k===c?{...k,feito:{km:+f.km.value,t:now(),desc:f.desc.value.trim(),valor:+f.valor.value||0,por:user.email}}:k);
+    grava(updateDoc(doc(fs,'servs',s.id),{cks}));return go({v:'moto',id:s.moto})}
+  if(f.id==='fS'){const t=CFG.tipos[f.tipo.value],m=db.motos.find(x=>x.id===view.id);
+    grava(addDoc(collection(fs,'servs'),{moto:m.id,frota:m.frota,tipo:f.tipo.value,t:now(),km:+f.km.value,desc:f.desc.value.trim(),valor:+f.valor.value||0,gDias:+t.dias||0,gKm:+t.km||0,cks:mkCks(t.cks,t.ob),por:user.email}));
+    return go({v:'moto',id:m.id})}
+  if(f.id==='fM'){const p=limpaPlaca(f.placa.value);
+    if(!/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(p)){btn.disabled=false;return bad('Placa inválida. Use ABC1234 ou ABC1D23.')}
+    if(db.motos.some(m=>m.placa===p)){btn.disabled=false;return bad('Essa placa já está cadastrada.')}
+    if(!f.frota.value){btn.disabled=false;return bad('Cadastre uma frota primeiro.')}
+    const ref=doc(collection(fs,'motos'));
+    grava(setDoc(ref,{placa:p,modelo:f.modelo.value.trim(),frota:f.frota.value,prev:f.prev.checked,kmCad:{km:+f.km.value,t:now()}}));q='';return go({v:'moto',id:ref.id})}
+  if(f.id==='fF'){const d=dig(f.doc.value);
+    if(!(d.length===11?cpfOk(d):d.length===14?cnpjOk(d):false)){btn.disabled=false;return bad('CPF ou CNPJ inválido.')}
+    if(db.frotas.some(x=>x.doc===d)){btn.disabled=false;return bad('Já existe frota com esse documento.')}
+    const ref=doc(collection(fs,'frotas')),cod=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
+    const b=writeBatch(fs);b.set(ref,{nome:f.nome.value.trim(),doc:d,tel:dig(f.tel.value),cod});b.set(doc(fs,'codigos',cod),{frota:ref.id});
+    grava(b.commit());return go({v:'frotas'})}
+  if(f.id==='fCfg'){const c=JSON.parse(JSON.stringify(CFG));
+    Object.entries(c.tipos).forEach(([k,t])=>{t.cks=nums(f[k+'_cks'].value).join(', ');t.ob=nums(f[k+'_ob'].value).join(', ');t.dias=+f[k+'_dias'].value||0;t.km=+f[k+'_km'].value||0});
+    c.tol=+f.tol.value||0;c.prevKm=Math.max(1000,+f.prevKm.value||10000);c.prevAviso=Math.max(0,+f.prevAviso.value||0);c.lembreteDias=Math.max(1,+f.lem.value||5);
+    CFG=c;grava(setDoc(doc(fs,'config','geral'),c));return go({v:'home'})}
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+
+</script>
+</body>
+</html>
