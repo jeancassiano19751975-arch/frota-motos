@@ -19,6 +19,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#121314);--card:light-dark(#fff,#1b1c1e);--line:light-dark(#dedcd7,#2a2c2f);--ink:light-dark(#18191b,#ececea);--mute:light-dark(#6b6b68,#8f9194);--acc:light-dark(#3d5a00,#d4f550);--accInk:light-dark(#fff,#151600);--ok:light-dark(#1f7a44,#5fd08d);--warn:light-dark(#a86400,#f2b84b);--bad:light-dark(#b3261e,#ff6b5e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.num{font-family:"Barlow Semi Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,14px);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -278,6 +279,10 @@ function vHome(){
       +av.map(m=>{const si=situacao(m);return`<div class="aviso${si.n===3?'':' w'}"><b>${esc(m.placa)}</b> · ${si.n===3?'check-in obrigatório passou do km, fale com a oficina.':si.pv?`revisão preventiva ${si.prev.falta<=0?'vencida':'chegando'}: traga aos ${fmtKm(si.prev.alvo)}.`:`traga aos ${fmtKm(si.s.km+si.c.alvo)}. Sem esse check-in pode perder a garantia.`}</div>`}).join('')
       +(ord.length?rows(ord):'<div class="empty">Nenhuma moto aqui.</div>')+'<p class="note">Somente consulta. Quem lança os serviços é a oficina.</p>';
   }
+  if(!db.frotas.length)return`<div class="box" style="margin-top:10px"><h2 style="font-size:28px">Comece por aqui</h2>
+    <p style="margin:0">1. Cadastre a <b>frota</b> (a empresa ou a pessoa dona das motos).<br>2. Dentro dela, cadastre as <b>motos</b>.<br>3. Na tela da moto você lança serviços e check-ins.</p>
+    <button class="btn pri" data-go='{"v":"frotas","nova":1}'>Cadastrar a primeira frota</button>
+    <button class="btn" data-go='{"v":"config"}'>Ajustes de revisão</button></div>`;
   const fs=db.frotas.filter(f=>!fSel||f.id===fSel),base=fSel?db.motos.filter(m=>m.frota===fSel):db.motos;
   return`<input class="busca" id="busca" type="search" placeholder="Digite a placa" value="${esc(q)}" autocomplete="off" aria-label="Buscar placa"><div id="achou"></div>
   <div id="listas" style="display:flex;flex-direction:column;gap:16px">
@@ -289,7 +294,7 @@ function vHome(){
       ${ms.length?rows(ms,1):'<div class="empty">Nenhuma moto nesta frota.</div>'}</section>`}).join('')}
     <div class="leg"><span><i class="bad"></i>Garantia em risco</span><span><i class="warn"></i>Urgente: check-in obrigatório ou preventiva vencida</span><span><i class="mute"></i>A vencer: check-in ou preventiva chegando</span><span><i class="ok"></i>Em dia</span></div>
   </div>
-  <div class="acts"><button class="btn" data-go='{"v":"frotas"}'>Frotas</button><button class="btn" data-go='{"v":"config"}'>Ajustes de revisão</button></div>`;
+  <div class="acts"><button class="btn pri wide" data-go='{"v":"novaMoto"}'>Cadastrar moto</button><button class="btn" data-go='{"v":"frotas"}'>Frotas</button><button class="btn" data-go='{"v":"config"}'>Ajustes de revisão</button></div>`;
 }
 function busca(){
   const qq=limpaPlaca(q),achou=document.getElementById('achou'),lst=document.getElementById('listas');if(!achou)return;
