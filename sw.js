@@ -13,7 +13,7 @@ firebase.initializeApp({
 // Mensagens com "notification" aparecem sozinhas com o app fechado
 firebase.messaging();
 
-const CACHE='frota-v5';
+const CACHE='frota-v6';
 const ARQS=['./','index.html','firebase-config.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQS)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim()});

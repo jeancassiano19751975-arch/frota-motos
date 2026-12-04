@@ -184,11 +184,31 @@ async function sair(){
   try{if(curToken){await deleteDoc(doc(fs,'tokens',curToken));await deleteToken(getMessaging(fa)).catch(()=>{})}}catch(e){}
   curToken=null;signOut(auth);
 }
+function plataforma(){const u=navigator.userAgent;return/iPhone|iPad|iPod/i.test(u)?'ios':/Android/i.test(u)?'android':'pc'}
+const instalado=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function vNotif(){
-  if(!temNotif())return'';
-  if(Notification.permission==='granted')return'';
-  if(Notification.permission==='denied')return`<div class="aviso w">As notificações estão <b>bloqueadas</b> neste aparelho. Libere no cadeado ao lado do endereço (ou nas configurações do app) para receber os lembretes com som.</div>`;
-  return`<div class="box"><b>Receba os lembretes com som</b><div class="sub">${role==='mec'?'Resumo diário das motos que precisam voltar.':'Aviso quando a oficina lançar algo e lembrete dos check-ins e revisões.'} Chega mesmo com o app fechado.</div><button class="btn pri" id="ativaNotif">Ativar notificações</button></div>`;
+  const pl=plataforma();
+  if(!temNotif()){
+    if(pl==='ios'&&!instalado())return`<div class="box"><b>Para receber os lembretes no iPhone</b>
+      <div class="sub">1. Abra este site no <b>Safari</b>.<br>2. Toque em <b>Compartilhar</b> (quadrado com a seta pra cima).<br>3. Toque em <b>Adicionar à Tela de Início</b>.<br>4. Abra o app pelo ícone novo e toque em "Ativar notificações".</div></div>`;
+    return'';
+  }
+  if(Notification.permission==='granted')return`<div class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="c-ok">Notificações ligadas neste aparelho</span><button class="btn sm" id="testaNotif">Testar</button></div>`;
+  if(Notification.permission==='denied'){
+    const passos=pl==='android'
+      ?'1. Toque nos <b>3 pontinhos</b> do Chrome (canto de cima) → <b>Configurações</b> → <b>Configurações do site</b> → <b>Notificações</b>.<br>2. Ache este site na lista e troque para <b>Permitir</b>.<br>3. Volte aqui e toque em <b>Já liberei</b>.'
+      :pl==='ios'
+      ?'1. Abra os <b>Ajustes</b> do iPhone → <b>Notificações</b>.<br>2. Ache o app <b>Frota</b> e ligue <b>Permitir Notificações</b>.<br>3. Volte aqui e toque em <b>Já liberei</b>.'
+      :'1. Clique no <b>ícone à esquerda do endereço</b> do site (cadeado ou barrinhas).<br>2. Em <b>Notificações</b>, escolha <b>Permitir</b> (ou clique em <b>Redefinir permissão</b>).<br>3. Clique em <b>Já liberei</b>.<br><span class="note">No Windows, confira também em Configurações → Sistema → Notificações se o navegador está ligado.</span>';
+    return`<div class="box warn"><b>As notificações estão bloqueadas neste aparelho</b><div class="sub" style="color:var(--ink)">${passos}</div><button class="btn pri" id="jaLiberei">Já liberei</button></div>`;
+  }
+  return`<div class="box"><b>Receba os lembretes com som</b><div class="sub">${role==='mec'?'Resumo diário das motos que precisam voltar.':'Aviso quando a oficina lançar algo e lembrete dos check-ins e revisões.'} Chega mesmo com o app fechado.</div>
+    <div class="note">Quando o navegador perguntar, toque em <b>Permitir</b>.</div><button class="btn pri" id="ativaNotif">Ativar notificações</button></div>`;
+}
+async function testarNotif(){
+  bip();await registrarToken(false);
+  try{(swReg||await navigator.serviceWorker.ready).showNotification('Teste do Frota Motos',{body:'Se você ouviu o bip e está vendo isto, as notificações funcionam neste aparelho.',icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:'teste-local'});toast('Teste enviado. Deve aparecer uma notificação.')}
+  catch(e){toast('Não consegui mostrar: '+(e.message||e))}
 }
 function ouvir(){
   pararTudo();
@@ -446,6 +466,8 @@ app.addEventListener('click',async e=>{
   if(e.target.closest('a'))return;
   if(e.target.id==='sairG2'||e.target.id==='sair')return sair();
   if(e.target.id==='ativaNotif')return ativarNotif();
+  if(e.target.id==='jaLiberei')return location.reload();
+  if(e.target.id==='testaNotif')return testarNotif();
   const au=e.target.closest('[data-auth]');if(au){authTab=au.dataset.auth;return render()}
   if(e.target.id==='esqueci'){const em=document.querySelector('#fAuth [name=email]').value.trim();const err=document.getElementById('err');
     if(!em){err.textContent='Digite seu e-mail acima e toque de novo em "Esqueci a senha".';err.hidden=false;return}
