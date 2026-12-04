@@ -67,6 +67,10 @@ if (dados.cfg && dados.cfg.tipos) CFG = Object.assign(defCfg(), dados.cfg);
 const diaHoje = Math.floor(now / DAY);
 const repetirHoje = diaHoje % Math.max(1, CFG.lembreteDias) === 0;
 
+if (process.env.TESTE === 'true') {
+  const n = { title: 'Teste de notificação', body: 'Se você está vendo isso, os lembretes do Frota Motos estão funcionando neste aparelho.' };
+  dados.testeMsgs = dados.tokens.map(t => ({ token: t.id, notification: n, webpush: { notification: { ...n, icon: APP + 'icons/icon-192.png', tag: 'teste', renotify: true }, fcmOptions: { link: APP } } }));
+}
 const porMoto = dados.motos.map(m => ({ m, si: situacao(m, dados.servs) })).filter(x => x.si.n > 0);
 const msgs = [];
 const webpush = (n, tag) => ({ notification: { ...n, icon: APP + 'icons/icon-192.png', badge: APP + 'icons/icon-192.png', tag, renotify: true }, fcmOptions: { link: APP } });
@@ -87,6 +91,7 @@ for (const tk of dados.tokens) {
   }
 }
 
+if (dados.testeMsgs) { msgs.length = 0; msgs.push(...dados.testeMsgs); console.log('MODO TESTE: só a notificação de teste'); }
 console.log(`Motos com pendência: ${porMoto.length} · aparelhos: ${dados.tokens.length} · notificações: ${msgs.length} · lembrete de "a vencer" hoje: ${repetirHoje}`);
 msgs.forEach(m => console.log(`- ${m.token.slice(0, 12)}… ${m.notification.title}`));
 

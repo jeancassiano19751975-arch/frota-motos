@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '7 11 * * *'   # todo dia às 08:07 (horário de Brasília)
   workflow_dispatch:        # botão "Run workflow" para enviar na hora
+    inputs:
+      teste:
+        description: 'Só mandar uma notificação de teste para todos os aparelhos'
+        type: boolean
+        default: false
 
 jobs:
   enviar:
@@ -20,4 +25,5 @@ jobs:
         working-directory: scripts
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TESTE: ${{ inputs.teste }}
         run: node lembretes.mjs
