@@ -108,6 +108,7 @@ label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:5p
 import {firebaseConfig} from './firebase-config.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getMessaging,getToken,deleteToken,onMessage,isSupported} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
 import {initializeFirestore,getFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,query,where,getDoc,getDocs,setDoc,updateDoc,deleteDoc,addDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 /* ---------- regras ---------- */
@@ -135,11 +136,12 @@ const fmtTel=t=>{t=dig(t);return t.length===11?t.replace(/(\d{2})(\d{5})(\d{4})/
 
 /* ---------- Firebase ---------- */
 const PRONTO=firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith('COLE');
-let auth,fs,user=null,unsubs=[],carregando=true;
+let auth,fs,fa,user=null,unsubs=[],carregando=true,swReg=null,curToken=null,msgOn=false;
+const VAPID='BPhCOcVsZS51_NXS4juo2ckXgu927ocUGzDZ-d3YI0h4ouEpJKZpqtDEsMieOb53VnxaRTTHNXNf9pySF1G3-Ws';
 const db={frotas:[],motos:[],servs:[]};
 let CFG=defCfg();
 if(PRONTO){
-  const fa=initializeApp(firebaseConfig);auth=getAuth(fa);
+  fa=initializeApp(firebaseConfig);auth=getAuth(fa);
   try{fs=initializeFirestore(fa,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=getFirestore(fa)}
 }
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}
@@ -152,6 +154,42 @@ function refresh(){
   if(view.v==='home'&&a&&a.id==='busca'){busca();return}
   render();
 }
+/* ---------- notificações ---------- */
+const temNotif=()=>'Notification' in window&&'serviceWorker' in navigator;
+const notifOK=()=>temNotif()&&Notification.permission==='granted';
+function bip(){try{const a=new(window.AudioContext||window.webkitAudioContext)();[[0,880],[.2,1320]].forEach(([d,f])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.35,a.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d+.18);o.connect(g).connect(a.destination);o.start(a.currentTime+d);o.stop(a.currentTime+d+.2)})}catch(e){}}
+async function avisar(tit,txt){
+  bip();toast(tit+(txt?' · '+txt:''));
+  if(notifOK()&&document.hidden){try{(swReg||await navigator.serviceWorker.ready).showNotification(tit,{body:txt,icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:'frota-'+Date.now()})}catch(e){}}
+}
+async function registrarToken(avisa){
+  try{
+    if(!notifOK()||!(await isSupported()))return;
+    swReg=swReg||await navigator.serviceWorker.ready;
+    const m=getMessaging(fa);
+    const tk=await getToken(m,{vapidKey:VAPID,serviceWorkerRegistration:swReg});
+    if(!tk)return;curToken=tk;
+    await setDoc(doc(fs,'tokens',tk),{uid:user.uid,email:user.email||'',role,frota:frotaCli||null,t:now(),ua:navigator.userAgent.slice(0,140)});
+    if(!msgOn){msgOn=true;onMessage(m,p=>avisar(p.notification?.title||'Frota Motos',p.notification?.body||''))}
+    if(avisa)avisar('Notificações ligadas','Os lembretes das revisões vão chegar neste aparelho, com som.');
+  }catch(e){console.error(e);if(avisa)toast('Não consegui ligar as notificações: '+(e.code||e.message))}
+}
+async function ativarNotif(){
+  if(!temNotif()){toast('Este navegador não aceita notificações. No iPhone, instale o app na tela inicial e abra por ele.');return}
+  const p=await Notification.requestPermission();render();
+  if(p!=='granted'){toast('Notificações bloqueadas. Libere nas configurações do navegador.');return}
+  await registrarToken(true);
+}
+async function sair(){
+  try{if(curToken){await deleteDoc(doc(fs,'tokens',curToken));await deleteToken(getMessaging(fa)).catch(()=>{})}}catch(e){}
+  curToken=null;signOut(auth);
+}
+function vNotif(){
+  if(!temNotif())return'';
+  if(Notification.permission==='granted')return'';
+  if(Notification.permission==='denied')return`<div class="aviso w">As notificações estão <b>bloqueadas</b> neste aparelho. Libere no cadeado ao lado do endereço (ou nas configurações do app) para receber os lembretes com som.</div>`;
+  return`<div class="box"><b>Receba os lembretes com som</b><div class="sub">${role==='mec'?'Resumo diário das motos que precisam voltar.':'Aviso quando a oficina lançar algo e lembrete dos check-ins e revisões.'} Chega mesmo com o app fechado.</div><button class="btn pri" id="ativaNotif">Ativar notificações</button></div>`;
+}
 function ouvir(){
   pararTudo();
   const err=e=>{console.error(e);toast('Sem permissão para ler os dados: '+e.code)};
@@ -163,7 +201,13 @@ function ouvir(){
   }else{
     unsubs.push(onSnapshot(doc(fs,'frotas',frotaCli),d=>{db.frotas=d.exists()?[{id:d.id,...d.data()}]:[];refresh()},err));
     unsubs.push(onSnapshot(query(collection(fs,'motos'),where('frota','==',frotaCli)),s=>{db.motos=docs(s);refresh()},err));
-    unsubs.push(onSnapshot(query(collection(fs,'servs'),where('frota','==',frotaCli)),s=>{db.servs=docs(s);refresh()},err));
+    let primeiro=true;
+    unsubs.push(onSnapshot(query(collection(fs,'servs'),where('frota','==',frotaCli)),s=>{
+      if(!primeiro&&!s.metadata.hasPendingWrites)s.docChanges().forEach(ch=>{const d=ch.doc.data(),m=db.motos.find(x=>x.id===d.moto),pl=m?m.placa:'Moto';
+        if(ch.type==='added')avisar(pl+': serviço registrado',`${tipoN(d)}${d.valor?' · '+fmtR(d.valor):''}`);
+        else if(ch.type==='modified'){const antes=db.servs.find(x=>x.id===ch.doc.id),novo=d.cks.filter(c=>c.feito).length,velho=antes?antes.cks.filter(c=>c.feito).length:0;
+          if(novo>velho){const c=[...d.cks].filter(k=>k.feito).sort((a,b)=>b.feito.t-a.feito.t)[0];avisar(pl+': check-in de '+c.alvo+' km feito',resultado(d,c,c.feito.km).txt)}}});
+      primeiro=false;db.servs=docs(s);refresh()},err));
   }
 }
 async function descobrePapel(u){
@@ -176,7 +220,7 @@ if(PRONTO)onAuthStateChanged(auth,async u=>{
   user=u;carregando=true;pararTudo();role=null;frotaCli=null;view={v:'home'};render();
   if(u){
     try{const p=await descobrePapel(u);role=p.role;frotaCli=p.frota||null}catch(e){console.error(e);role='sem'}
-    if(role==='mec'||role==='cli')ouvir();
+    if(role==='mec'||role==='cli'){ouvir();registrarToken(false)}
   }
   carregando=false;render();
 });
@@ -274,7 +318,7 @@ function vHome(){
   if(role==='cli'){
     const av=ord.filter(m=>situacao(m).n>=2);
     return`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="font-size:28px">${esc(fr.nome)}</h2><div class="sub">${esc(docLab(fr.doc))}</div></div><button class="btn sm" id="sair">Sair</button></div>`
-      +tiles(meus)
+      +vNotif()+tiles(meus)
       +av.map(m=>{const si=situacao(m);return`<div class="aviso${si.n===3?'':' w'}"><b>${esc(m.placa)}</b> · ${si.n===3?'check-in obrigatório passou do km, fale com a oficina.':si.pv?`revisão preventiva ${si.prev.falta<=0?'vencida':'chegando'}: traga aos ${fmtKm(si.prev.alvo)}.`:`traga aos ${fmtKm(si.s.km+si.c.alvo)}. Sem esse check-in pode perder a garantia.`}</div>`}).join('')
       +(ord.length?rows(ord):'<div class="empty">Nenhuma moto aqui.</div>')+'<p class="note">Somente consulta. Quem lança os serviços é a oficina.</p>';
   }
@@ -283,7 +327,7 @@ function vHome(){
     <button class="btn pri" data-go='{"v":"frotas","nova":1}'>Cadastrar a primeira frota</button>
     <button class="btn" data-go='{"v":"config"}'>Ajustes de revisão</button></div>`;
   const fs=db.frotas.filter(f=>!fSel||f.id===fSel),base=fSel?db.motos.filter(m=>m.frota===fSel):db.motos;
-  return`<input class="busca" id="busca" type="search" placeholder="Digite a placa" value="${esc(q)}" autocomplete="off" aria-label="Buscar placa"><div id="achou"></div>
+  return vNotif()+`<input class="busca" id="busca" type="search" placeholder="Digite a placa" value="${esc(q)}" autocomplete="off" aria-label="Buscar placa"><div id="achou"></div>
   <div id="listas" style="display:flex;flex-direction:column;gap:16px">
     <div class="chips">${[{id:'',nome:'Todas'},...db.frotas].map(f=>{const n=f.id?db.motos.filter(m=>m.frota===f.id).length:db.motos.length;return`<button class="${fSel===f.id?'on':''}" data-frota="${esc(f.id)}">${esc(f.nome)} <span>${n}</span></button>`}).join('')}</div>
     ${tiles(base)}
@@ -397,10 +441,11 @@ function render(){
 }
 
 /* ---------- ações ---------- */
-document.getElementById('who').addEventListener('click',e=>{if(e.target.id==='sairG')signOut(auth)});
+document.getElementById('who').addEventListener('click',e=>{if(e.target.id==='sairG')sair()});
 app.addEventListener('click',async e=>{
   if(e.target.closest('a'))return;
-  if(e.target.id==='sairG2'||e.target.id==='sair')return signOut(auth);
+  if(e.target.id==='sairG2'||e.target.id==='sair')return sair();
+  if(e.target.id==='ativaNotif')return ativarNotif();
   const au=e.target.closest('[data-auth]');if(au){authTab=au.dataset.auth;return render()}
   if(e.target.id==='esqueci'){const em=document.querySelector('#fAuth [name=email]').value.trim();const err=document.getElementById('err');
     if(!em){err.textContent='Digite seu e-mail acima e toque de novo em "Esqueci a senha".';err.hidden=false;return}
@@ -473,7 +518,7 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,err=
     c.tol=+f.tol.value||0;c.prevKm=Math.max(1000,+f.prevKm.value||10000);c.prevAviso=Math.max(0,+f.prevAviso.value||0);c.lembreteDias=Math.max(1,+f.lem.value||5);
     CFG=c;grava(setDoc(doc(fs,'config','geral'),c));return go({v:'home'})}
 });
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(()=>{});
 render();
 
 </script>

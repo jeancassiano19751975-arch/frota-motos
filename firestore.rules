@@ -30,6 +30,14 @@ service cloud.firestore {
       allow write: if mec();
     }
 
+    // Aparelhos que recebem notificação (só o servidor lê)
+    match /tokens/{tk} {
+      allow create, update: if logado() && request.resource.data.uid == request.auth.uid
+        && (mec() || (cliente() && request.resource.data.frota == minhaFrota()));
+      allow delete: if logado() && resource.data.uid == request.auth.uid;
+      allow read: if false;
+    }
+
     match /config/{id} {
       allow read: if logado();
       allow write: if mec();
